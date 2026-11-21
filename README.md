@@ -237,3 +237,14 @@ Please report a security problem privately: see [SECURITY.md](SECURITY.md).
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
+
+## Setup
+
+System tools are listed in the [`Brewfile`](Brewfile):
+
+```bash
+brew bundle check --verbose   # what is missing
+brew bundle                   # install it
+rustup default stable         # once: rustup installs no toolchain by itself
+swift build                   # the Swift package; cargo build for the Rust crate
+```
