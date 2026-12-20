@@ -4,6 +4,14 @@ Changes to the npm package `license-worker-client` (this folder). The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 package follows [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - unreleased
+
+### Added
+
+- `startTrial(email, productId?)`: asks the server to mail a trial key
+  (`POST /v1/trials`, License Worker 1.12).
+- `status.trial`: `true` when the signed licence is a trial.
+
 ## [0.1.0] - 2026-12-21
 
 ### Added

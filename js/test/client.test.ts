@@ -31,10 +31,10 @@ beforeEach(() => {
 
 test("activates, keeps the licence, and opens", async () => {
   const r = await client().activate(`  ${KEY}\n`);
-  assert.deepEqual(r, { ok: true, status: { unlocked: true, state: "valid", offline: false, expiresAt: null } });
+  assert.deepEqual(r, { ok: true, status: { unlocked: true, state: "valid", offline: false, expiresAt: null, trial: false } });
   assert.equal(storage.value?.key, KEY);
   assert.equal(storage.value?.instanceId, "inst-1");
-  assert.deepEqual(await client().check(), { unlocked: true, state: "valid", offline: false, expiresAt: null });
+  assert.deepEqual(await client().check(), { unlocked: true, state: "valid", offline: false, expiresAt: null, trial: false });
 });
 
 test("an unknown key gets the server's message, and nothing is stored", async () => {
@@ -58,7 +58,7 @@ test("a server signing with a key the app does not embed is refused", async () =
 test("offline, a 5xx or an unsigned refusal: still open, from the licence it holds", async () => {
   await client().activate(KEY);
   server.online = false;
-  assert.deepEqual(await client().check(), { unlocked: true, state: "valid", offline: true, expiresAt: null });
+  assert.deepEqual(await client().check(), { unlocked: true, state: "valid", offline: true, expiresAt: null, trial: false });
   server.online = true;
   const broken = (async () => new Response("oops", { status: 503 })) as typeof fetch;
   const c = new LicenseClient({ serverUrl: "https://license.test", publicKeys: { k1: server.keys.publicKey }, productIds: [7], instanceName: "x", storage, fetch: broken, now: () => new Date(clock) });
@@ -82,7 +82,7 @@ test("a signed revocation locks, and the licence is forgotten", async () => {
 test("its activation released on the server: re-activated quietly, still open", async () => {
   await client().activate(KEY);
   server.instances.clear();
-  assert.deepEqual(await client().check(), { unlocked: true, state: "valid", offline: false, expiresAt: null });
+  assert.deepEqual(await client().check(), { unlocked: true, state: "valid", offline: false, expiresAt: null, trial: false });
   assert.equal(storage.value?.instanceId, "inst-2");
 });
 
@@ -91,7 +91,7 @@ test("re-activated, but the new seat comes without a licence: the seat is given 
   const held = storage.value!.token;
   server.instances.clear();
   server.activateWithoutToken = true;
-  assert.deepEqual(await client().check(), { unlocked: true, state: "valid", offline: true, expiresAt: null });
+  assert.deepEqual(await client().check(), { unlocked: true, state: "valid", offline: true, expiresAt: null, trial: false });
   assert.equal(storage.value?.instanceId, "inst-1");
   assert.equal(storage.value?.token, held);
   assert.equal(server.instances.size, 0, "the new seat was not given back");
@@ -113,7 +113,7 @@ test("an expiring licence: grace for 14 days, then locked; setting the clock bac
 test("checkOffline judges the stored licence without asking the server", async () => {
   await client().activate(KEY);
   const before = server.calls.length;
-  assert.deepEqual(await client().checkOffline(), { unlocked: true, state: "valid", offline: true, expiresAt: null });
+  assert.deepEqual(await client().checkOffline(), { unlocked: true, state: "valid", offline: true, expiresAt: null, trial: false });
   assert.equal(server.calls.length, before);
   storage.value = null;
   assert.deepEqual(await client().checkOffline(), { unlocked: false, state: "inactive" });
@@ -129,4 +129,15 @@ test("deactivate frees the seat and forgets; offline it keeps the licence", asyn
   assert.equal(server.instances.size, 0);
   assert.equal(storage.value, null);
   assert.deepEqual(await client().check(), { unlocked: false, state: "inactive" });
+});
+
+test("a trial: the signed licence says so, and startTrial asks the server to mail a key", async () => {
+  server.licences.get(KEY)!.trial = true;
+  const r = await client().activate(KEY);
+  assert.equal(r.ok && r.status.unlocked && r.status.trial, true);
+  assert.deepEqual(await client().startTrial(" ann@example.com "), { ok: true, message: "Check your email: the trial key is on its way." });
+  assert.deepEqual(server.trials, [{ email: "ann@example.com", product_id: "7" }]);
+  assert.deepEqual(await client().startTrial("ann@example.com", 99), { ok: false, error: "This product has no trial." });
+  server.online = false;
+  assert.equal((await client().startTrial("ann@example.com")).ok, false);
 });

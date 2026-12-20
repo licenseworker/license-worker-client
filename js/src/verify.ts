@@ -22,6 +22,8 @@ export interface Payload {
   iat: number;
   exp: number | null;
   reason?: string;
+  /** true on a trial the customer started from the app. */
+  trial?: boolean;
 }
 
 export type Failure = "malformed" | "unsupported_version" | "unknown_kid" | "bad_signature" | "wrong_key" | "wrong_product" | "wrong_instance" | "expired";

@@ -42,6 +42,10 @@ if (!r.ok) showError(r.error); // the server's message, ready to show
 
 // "Deactivate this computer":
 await client.deactivate();
+
+// "Start a free trial", for a product with a trial: the server mails a key,
+// which the user then enters like any key.
+const t = await client.startTrial(emailTheUserTyped);
 ```
 
 **Give both public keys.** With only the active one, every licence the server
@@ -60,8 +64,9 @@ nothing new verifies either, and an expiring licence runs out.
 | `false` | `revoked` | the server signed that this key is revoked (refunded, disabled); the stored licence is forgotten |
 
 `offline` is `true` when the answer comes from the stored licence rather than
-the server, and `expiresAt` is a `Date`, or `null` for a licence that does not
-expire.
+the server, `expiresAt` is a `Date`, or `null` for a licence that does not
+expire, and `trial` is `true` for a trial the customer started from the app
+("Trial: 9 days left", from `expiresAt`).
 
 ## The rules it follows
 

@@ -51,7 +51,7 @@ export interface ClientOptions {
 }
 
 export type Status =
-  | { unlocked: true; state: "valid" | "grace"; offline: boolean; expiresAt: Date | null }
+  | { unlocked: true; state: "valid" | "grace"; offline: boolean; expiresAt: Date | null; trial: boolean }
   | { unlocked: false; state: "inactive" | "revoked"; reason?: string };
 
 export type ActivateResult = { ok: true; status: Status } | { ok: false; error: string };
@@ -97,7 +97,7 @@ export class LicenseClient {
   private status(r: Result, offline: boolean): Status {
     if (!r.ok) return { unlocked: false, state: "inactive", reason: r.reason };
     if (r.state === "revoked") return { unlocked: false, state: "revoked", reason: r.payload.reason };
-    return { unlocked: true, state: r.state, offline, expiresAt: r.payload.exp === null ? null : new Date(r.payload.exp * 1000) };
+    return { unlocked: true, state: r.state, offline, expiresAt: r.payload.exp === null ? null : new Date(r.payload.exp * 1000), trial: r.payload.trial === true };
   }
 
   /** From the licence window. On failure nothing stored changes, and the server's message is returned to show. */
@@ -183,6 +183,29 @@ export class LicenseClient {
       await this.o.storage.save(s);
     }
     return this.status(await this.verify(s.token, s), true);
+  }
+
+  /**
+   * "Start a free trial": the server mails a trial key to `email`, which the
+   * user then enters like any key (activate). One trial per address and
+   * product: asking again mails the same key. Needs productIds (the first is
+   * used) or productId.
+   */
+  async startTrial(email: string, productId = this.o.productIds?.[0]): Promise<{ ok: boolean; message?: string; error?: string }> {
+    if (productId === undefined) return { ok: false, error: "No product id to start a trial of." };
+    try {
+      const res = await (this.o.fetch ?? fetch)(`${this.o.serverUrl.replace(/\/+$/, "")}/v1/trials`, {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ email: email.trim(), product_id: String(productId) }).toString(),
+        signal: AbortSignal.timeout(this.o.timeoutMs ?? 10_000),
+      });
+      const body = (await res.json().catch(() => null)) as { ok?: boolean; message?: string; error?: string } | null;
+      if (res.ok && body?.ok) return { ok: true, message: body.message };
+      return { ok: false, error: body?.error ?? "The trial could not be started. Try again later." };
+    } catch {
+      return { ok: false, error: "The licence server could not be reached. Check the connection and try again." };
+    }
   }
 
   /** "Deactivate this computer": frees the seat. Forgets the licence only when the server confirmed. */
