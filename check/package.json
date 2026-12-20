@@ -1,0 +1,25 @@
+{
+  "name": "license-worker-check",
+  "version": "0.1.0",
+  "description": "See what moving a Lemon Squeezy store to License Worker would carry, before you buy: every key, every activation, and what would not come across. Runs on your computer; the API key goes only to Lemon Squeezy.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "license-worker-check": "dist/cli.js" },
+  "files": ["dist/cli.js", "README.md"],
+  "engines": { "node": ">=20" },
+  "repository": { "type": "git", "url": "git+https://github.com/licenseworker/license-worker-client.git", "directory": "check" },
+  "keywords": ["lemon squeezy", "license keys", "migration", "license worker"],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "sync": "node scripts/sync.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.25.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}

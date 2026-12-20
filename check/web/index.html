@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Will my Lemon Squeezy store move? · License Worker</title>
+<style>
+  :root { color-scheme: light dark; --fg: #1d1d1f; --muted: #6e6e73; --bg: #fff; --box: #f5f5f7; --line: #d2d2d7; --good: #1a7f37; --bad: #b42318; --accent: #0a66c2; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #f5f5f7; --muted: #a1a1a6; --bg: #1c1c1e; --box: #2c2c2e; --line: #3a3a3c; --good: #4ac26b; --bad: #ff6b5e; --accent: #4ea1ff; } }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--fg); background: var(--bg); }
+  main { max-width: 720px; margin: 0 auto; padding: 48px 20px 80px; }
+  h1 { font-size: 28px; line-height: 1.25; margin: 0 0 12px; }
+  h2 { font-size: 18px; margin: 32px 0 8px; }
+  p { margin: 0 0 12px; }
+  .lead { color: var(--muted); font-size: 18px; }
+  .box { background: var(--box); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin: 20px 0; }
+  .box ol, .box ul { margin: 6px 0 0; padding-left: 22px; }
+  label { display: block; font-weight: 600; margin: 20px 0 6px; }
+  input[type=password] { width: 100%; padding: 12px; font: inherit; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .check { font-weight: 400; display: flex; gap: 8px; align-items: center; margin: 12px 0 0; }
+  button { font: inherit; font-weight: 600; padding: 11px 20px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.plain { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+  select { font: inherit; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); max-width: 100%; }
+  #status { min-height: 1.5em; color: var(--muted); margin-top: 14px; }
+  #status.error { color: var(--bad); }
+  #verdict { font-weight: 600; font-size: 18px; }
+  #verdict.good { color: var(--good); }
+  #verdict.bad { color: var(--bad); }
+  pre { background: var(--box); border: 1px solid var(--line); border-radius: 10px; padding: 14px; overflow-x: auto; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; }
+  code { white-space: nowrap; font: 14px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--box); padding: 1px 5px; border-radius: 4px; }
+  .small { font-size: 14px; color: var(--muted); }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Will my Lemon Squeezy store move to License Worker?</h1>
+  <p class="lead">Lemon Squeezy stops processing payments on 31 March 2027. Before you buy anything, see what moving your licence keys would carry: every key with its status, every activation with the same instance id, and each key that would not come across, with the reason.</p>
+
+  <div class="box">
+    <strong>Before you paste a key</strong>
+    <ol>
+      <li>Create a new API key just for this, at Lemon Squeezy → Settings → API.</li>
+      <li>Paste it below. It goes from this page, through our server, to Lemon Squeezy, and nowhere else. Our server keeps nothing and passes on only reads of your licence keys, orders and products: never your customers, and never a change. <a href="https://github.com/licenseworker/license-worker-client/tree/main/check/worker/proxy.ts">Its code</a>.</li>
+      <li>Delete the key at Lemon Squeezy when the check is done.</li>
+    </ol>
+    <p class="small" style="margin-top:10px">Rather not send the key through anyone's server? Run the same check on your own computer: <code>npx license-worker-check</code>. The key then goes only to Lemon Squeezy.</p>
+  </div>
+
+  <label for="key">Lemon Squeezy API key</label>
+  <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="eyJ0eXAiOiJKV1Qi…">
+  <label class="check"><input id="testmode" type="checkbox"> Count test-mode keys too</label>
+  <div class="row"><button id="go">Check my store</button></div>
+
+  <div id="storebox" class="row" hidden>
+    <select id="store" aria-label="Store"></select>
+    <button id="storego">Check this store</button>
+  </div>
+
+  <p id="status" role="status" aria-live="polite"></p>
+
+  <div id="result" hidden>
+    <h2>What would come across</h2>
+    <p id="verdict"></p>
+    <pre id="text"></pre>
+    <div class="row"><button id="download" class="plain">Download the report (JSON)</button></div>
+    <p class="small">The report holds counts and Lemon Squeezy's own row ids, never a key or an email, so you can send it to us with a question.</p>
+  </div>
+
+  <h2>What it does not do</h2>
+  <p>It imports nothing and changes nothing in your store. It reads the store the way License Worker's own import does, and decides with the import's own code, so what it says is what an import does.</p>
+</main>
+<script>/*PAGE_JS*/</script>
+</body>
+</html>

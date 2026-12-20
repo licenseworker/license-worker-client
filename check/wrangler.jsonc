@@ -1,0 +1,17 @@
+// The compatibility check at https://licenseworker.com/check.
+// Build first (npm run build), then: npx wrangler deploy
+{
+  "name": "license-worker-check",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "licenseworker.com/check*", "zone_name": "licenseworker.com" }],
+  "workers_dev": false,
+  // The page is one HTML file, built into dist/ and bundled as text.
+  "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": false }],
+  // No request logs: the API key travels in a header, and nothing of it is kept.
+  "observability": { "enabled": false },
+  // 300 reads a minute per IP, Lemon Squeezy's own limit for one API key. The
+  // page pauses between reads and a store of 5,000 keys takes some 230 of
+  // them, so a real store stays under it; it is there against abuse.
+  "ratelimits": [{ "name": "LIMITER", "namespace_id": "4101", "simple": { "limit": 300, "period": 60 } }]
+}

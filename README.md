@@ -230,6 +230,13 @@ License Worker's end-to-end check drives against a real local server:
 LW_RUST_CLIENT_DIR=../license-worker-client npm run check:clients
 ```
 
+## Before moving from Lemon Squeezy
+
+`check/` is a separate tool: `npx license-worker-check` reads a Lemon Squeezy
+store and says what moving it to License Worker would carry, before anything
+is bought or imported. The same check runs at https://licenseworker.com/check.
+See [check/README.md](check/README.md).
+
 ## Security
 
 Please report a security problem privately: see [SECURITY.md](SECURITY.md).
