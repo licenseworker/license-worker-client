@@ -18,6 +18,7 @@ export default {
     const limiter = env.LIMITER;
     return handle(request, {
       page,
+      elsewhere: "https://licenseworker.com/check",
       fetch: (input, init) => fetch(input, init),
       allow: limiter ? async (client) => (await limiter.limit({ key: client })).success : undefined,
     });

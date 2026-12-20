@@ -27,6 +27,12 @@ export interface ProxyDeps {
   fetch: typeof fetch;
   /** Optional rate limit per client: true = allowed. */
   allow?: (client: string) => Promise<boolean>;
+  /**
+   * Where every other path of the domain goes, for now: the check page. Until
+   * the product's own site takes licenseworker.com, the domain has nothing
+   * else to show. A 302, so nothing caches it.
+   */
+  elsewhere?: string;
 }
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -56,6 +62,9 @@ export async function handle(request: Request, deps: ProxyDeps): Promise<Respons
   }
 
   const prefix = `${BASE}/api/v1/`;
+  if (deps.elsewhere && path !== BASE && !path.startsWith(`${BASE}/`)) {
+    return new Response(null, { status: 302, headers: { Location: deps.elsewhere, "Cache-Control": "no-store" } });
+  }
   if (!path.startsWith(prefix)) return refuse(404, "not found");
   if (request.method !== "GET") return refuse(405, "only reads are passed on");
 

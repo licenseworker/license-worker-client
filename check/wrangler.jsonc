@@ -4,7 +4,14 @@
   "name": "license-worker-check",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
-  "routes": [{ "pattern": "licenseworker.com/check*", "zone_name": "licenseworker.com" }],
+  // For now the whole domain is this Worker: /check is the page, and every
+  // other path, www included, is sent to it (worker/index.ts, `elsewhere`).
+  // When the product's site takes licenseworker.com, keep only the first route.
+  "routes": [
+    { "pattern": "licenseworker.com/check*", "zone_name": "licenseworker.com" },
+    { "pattern": "licenseworker.com/*", "zone_name": "licenseworker.com" },
+    { "pattern": "www.licenseworker.com/*", "zone_name": "licenseworker.com" }
+  ],
   "workers_dev": false,
   // The page is one HTML file, built into dist/ and bundled as text.
   "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": false }],

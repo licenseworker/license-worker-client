@@ -69,6 +69,21 @@ test("refuses everything else, and never calls Lemon Squeezy for it", async () =
   assert.equal(sent.length, 0);
 });
 
+test("every other path of the domain goes to the check page, when told to", async () => {
+  const to = "https://licenseworker.com/check";
+  for (const path of ["/", "/pricing", "/checkout", "/check-me"]) {
+    const res = await handle(req(path), deps({ elsewhere: to }));
+    assert.equal(res.status, 302, path);
+    assert.equal(res.headers.get("Location"), to);
+  }
+  const www = await handle(new Request("https://www.licenseworker.com/"), deps({ elsewhere: to }));
+  assert.equal(www.headers.get("Location"), to);
+  // The page, its API and an unknown path under /check are not redirected.
+  assert.equal((await handle(req("/check"), deps({ elsewhere: to }))).status, 200);
+  assert.equal((await handle(req("/check/nothing"), deps({ elsewhere: to }))).status, 404);
+  assert.equal((await handle(req("/check/api/v1/stores", { headers: { Authorization: KEY } }), deps({ elsewhere: to }))).status, 200);
+});
+
 test("a rate limit answers 429 before Lemon Squeezy is called", async () => {
   sent.length = 0;
   const res = await handle(req("/check/api/v1/stores", { headers: { Authorization: KEY } }), deps({ allow: async () => false }));
