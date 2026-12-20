@@ -50,6 +50,11 @@ it passes on only reads of the endpoints above (never customers, never a
 change), keeps nothing and logs nothing. Everything else happens in the
 browser tab.
 
+Until License Worker's own site takes licenseworker.com, the same Worker also
+answers the rest of the domain (www included) with a 302 to this page. Once
+the site is there, keep only the `licenseworker.com/check*` route in
+`wrangler.jsonc`.
+
 ## Working on it
 
 ```sh
