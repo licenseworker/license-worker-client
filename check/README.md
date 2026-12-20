@@ -26,8 +26,9 @@ LEMONSQUEEZY_API_KEY=<key> npx license-worker-check --store <id> --report check.
 It exits with 0 when everything comes across, 1 when something does not, and
 2 on an error.
 
-Create a key just for this and delete it afterwards: as far as we can tell,
-Lemon Squeezy's API keys cannot be limited to reading.
+Create a key just for this, with tomorrow as its expiration date, and delete
+it afterwards. Lemon Squeezy's API keys cannot be limited to reading: the
+dialog that creates one asks only for a name and an expiration date.
 
 ## What it reads
 

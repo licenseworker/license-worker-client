@@ -45,9 +45,9 @@
   <div class="box">
     <strong>Before you paste a key</strong>
     <ol>
-      <li>Create a new API key just for this, at Lemon Squeezy → Settings → API.</li>
+      <li>Create a new API key just for this, at Lemon Squeezy → Settings → API, and set its expiration date to tomorrow. Lemon Squeezy offers no read-only key: a key can do anything in your store, so let this one end by itself.</li>
       <li>Paste it below. It goes from this page, through our server, to Lemon Squeezy, and nowhere else. Our server keeps nothing and passes on only reads of your licence keys, orders and products: never your customers, and never a change. <a href="https://github.com/licenseworker/license-worker-client/tree/main/check/worker/proxy.ts">Its code</a>.</li>
-      <li>Delete the key at Lemon Squeezy when the check is done.</li>
+      <li>Delete the key at Lemon Squeezy when the check is done, without waiting for it to expire.</li>
     </ol>
     <p class="small" style="margin-top:10px">Rather not send the key through anyone's server? Run the same check on your own computer: <code>npx license-worker-check</code>. The key then goes only to Lemon Squeezy.</p>
   </div>
