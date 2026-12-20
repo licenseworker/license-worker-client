@@ -1,0 +1,53 @@
+{
+  "name": "license-worker-client",
+  "version": "0.1.0",
+  "description": "The License Worker client for Node, Electron, Deno and Bun: activates a key, keeps the signed licence, checks it offline, and locks only on a signed revocation.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/licenseworker/license-worker-client.git",
+    "directory": "js"
+  },
+  "keywords": [
+    "license",
+    "licensing",
+    "license keys",
+    "electron",
+    "ed25519",
+    "offline",
+    "license worker",
+    "lemon squeezy"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "sync": "node scripts/sync.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}

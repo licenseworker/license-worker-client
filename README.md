@@ -6,7 +6,8 @@ It keeps the app open when the server or the network fails, judging by a
 signed Ed25519 licence stored on the device.
 
 For desktop apps on **Windows**, macOS and Linux, and for the Rust side of a
-**Tauri** app. Blocking (`ureq` 2), no async runtime. MIT.
+**Tauri** app. Blocking (`ureq` 2), no async runtime. MIT. For Electron and
+Node, the same client is on npm: [js/](js/README.md).
 
 ```sh
 cargo add license-worker-client --features keyring
@@ -229,6 +230,12 @@ License Worker's end-to-end check drives against a real local server:
 # in the license-worker repository
 LW_RUST_CLIENT_DIR=../license-worker-client npm run check:clients
 ```
+
+## JavaScript (Node, Electron, Deno, Bun)
+
+`js/` is the same client for JavaScript, on npm as `license-worker-client`:
+`npm install license-worker-client`. No dependencies. See
+[js/README.md](js/README.md), with an Electron example.
 
 ## Before moving from Lemon Squeezy
 
