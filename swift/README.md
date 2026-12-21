@@ -15,7 +15,7 @@ In Xcode: File > Add Package Dependencies, the URL
 `LicenseWorkerKit`. Or in a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/licenseworker/license-worker-client", from: "0.3.0"),
+.package(url: "https://github.com/licenseworker/license-worker-client", from: "0.4.0"),
 // in the app target:
 .product(name: "LicenseWorkerKit", package: "license-worker-client"),
 // in its test target, for the scripted server:
