@@ -40,7 +40,7 @@ fn activates_and_stores_the_licence() {
     }));
     let storage = Arc::new(MemoryStorage::default());
     let s = client(&server, &storage).activate(&format!("  {KEY}\n")).unwrap();
-    assert_eq!(s, Status::Valid { expires: None, offline: false });
+    assert_eq!(s, Status::Valid { expires: None, offline: false, trial: false });
     let stored = storage.load().unwrap();
     assert_eq!((stored.key.as_str(), stored.instance_id.as_str(), stored.high_water), (KEY, "i-1", NOW));
 }
@@ -136,7 +136,7 @@ fn checked_online_takes_the_new_licence() {
     let fresh = sign(&Licence { key: &K1, typ: "license", product_id: PRODUCT, instance_id: Some("i-1"), exp: Some(NOW + 86_400) });
     let t = fresh.clone();
     let server = Arc::new(Scripted::new(move |_, _| validated("i-1", t.clone())));
-    assert_eq!(client(&server, &storage).check(), Status::Valid { expires: Some(NOW + 86_400), offline: false });
+    assert_eq!(client(&server, &storage).check(), Status::Valid { expires: Some(NOW + 86_400), offline: false, trial: false });
     let stored = storage.load().unwrap();
     assert_eq!(stored.token, fresh);
     assert_eq!(stored.high_water, NOW, "the high-water mark moves forward");
@@ -186,7 +186,7 @@ fn a_released_activation_is_replaced_quietly() {
         }
         _ => unreachable!(),
     }));
-    assert_eq!(client(&server, &storage).check(), Status::Valid { expires: None, offline: false });
+    assert_eq!(client(&server, &storage).check(), Status::Valid { expires: None, offline: false, trial: false });
     assert_eq!(server.actions(), ["validate", "activate"]);
     let stored = storage.load().unwrap();
     assert_eq!(stored.instance_id, "i-2");
@@ -274,7 +274,7 @@ fn grace_after_expiry() {
     let token = sign(&Licence { key: &K1, typ: "license", product_id: PRODUCT, instance_id: Some("i-1"), exp: Some(exp) });
     let storage = Arc::new(MemoryStorage::new(Some(StoredLicence { key: KEY.into(), instance_id: "i-1".into(), token, high_water: NOW })));
     let server = Arc::new(Scripted::new(|_, _| offline()));
-    assert_eq!(client(&server, &storage).check(), Status::Grace { expires: Some(exp), offline: true });
+    assert_eq!(client(&server, &storage).check(), Status::Grace { expires: Some(exp), offline: true, trial: false });
 }
 
 #[test]
@@ -333,7 +333,10 @@ fn file_storage_round_trip() {
 
 #[test]
 fn status_serialises_for_a_frontend() {
-    assert_eq!(serde_json::to_value(Status::Valid { expires: None, offline: true }).unwrap(), json!({"state": "valid", "expires": null, "offline": true}));
+    assert_eq!(
+        serde_json::to_value(Status::Valid { expires: None, offline: true, trial: false }).unwrap(),
+        json!({"state": "valid", "expires": null, "offline": true, "trial": false})
+    );
     assert_eq!(serde_json::to_value(Status::Revoked { reason: None }).unwrap(), json!({"state": "revoked", "reason": null}));
 }
 
@@ -350,4 +353,42 @@ fn the_client_can_be_shared_across_threads() {
     shareable::<LicenseClient<MemoryStorage>>();
     #[cfg(feature = "keyring")]
     shareable::<LicenseClient<license_worker_client::KeyringStorage>>();
+}
+
+#[test]
+fn a_trial_licence_says_so() {
+    let server = Arc::new(Scripted::new(|_, _| activated("i-1", trial_licence("i-1", NOW + 14 * 86_400))));
+    let storage = Arc::new(MemoryStorage::default());
+    let s = client(&server, &storage).activate(KEY).unwrap();
+    assert_eq!(s, Status::Valid { expires: Some(NOW + 14 * 86_400), offline: false, trial: true });
+    assert_eq!(client(&server, &storage).check_offline(), Status::Valid { expires: Some(NOW + 14 * 86_400), offline: true, trial: true });
+}
+
+#[test]
+fn start_trial_asks_the_server_to_mail_a_key_and_stores_nothing() {
+    let server = Arc::new(Scripted::new(|action, f| {
+        assert_eq!(action, "trials");
+        assert_eq!((f["email"].as_str(), f["product_id"].as_str()), ("luke@example.com", "4100105"));
+        reply(200, json!({"ok": true}))
+    }));
+    let storage = Arc::new(MemoryStorage::default());
+    client(&server, &storage).start_trial("  luke@example.com ", None).unwrap();
+    assert!(storage.load().is_none());
+
+    server.set(|_, f| {
+        assert_eq!(f["product_id"], "77");
+        reply(404, json!({"ok": false, "error": "This product has no trial."}))
+    });
+    let e = client(&server, &storage).start_trial("luke@example.com", Some(77)).unwrap_err();
+    assert_eq!(e.to_string(), "This product has no trial.");
+
+    server.set(|_, _| reply(429, json!({"ok": false, "error": "Too many requests. Please try again later."})));
+    assert_eq!(client(&server, &storage).start_trial("a@b.co", None).unwrap_err().to_string(), "Too many requests. Please try again later.");
+    server.set(|_, _| reply(502, json!(null)));
+    assert!(matches!(client(&server, &storage).start_trial("a@b.co", None), Err(Error::Unreachable)));
+    server.set(|_, _| offline());
+    assert!(matches!(client(&server, &storage).start_trial("a@b.co", None), Err(Error::Unreachable)));
+
+    let no_product = LicenseClient::with_transport(Options { product_ids: None, ..options() }, storage.clone(), server.clone());
+    assert!(matches!(no_product.start_trial("a@b.co", None), Err(Error::Refused(_))));
 }

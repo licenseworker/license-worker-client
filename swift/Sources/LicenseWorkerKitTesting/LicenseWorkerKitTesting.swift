@@ -132,7 +132,8 @@ public enum TestKeys {
         instanceID: String?,
         iat: Date = Date(timeIntervalSince1970: 1_796_126_400),
         exp: Date? = nil,
-        reason: String? = nil
+        reason: String? = nil,
+        trial: Bool = false
     ) -> String {
         func q(_ s: String) -> String { "\"\(s)\"" }
         var json = "{\"v\":1,\"kid\":\(q(kid)),\"typ\":\(q(typ)),\"key_hash\":\(q(LicenseKeyHash.hash(key)))"
@@ -140,6 +141,7 @@ public enum TestKeys {
         json += ",\"instance_id\":\(instanceID.map(q) ?? "null"),\"iat\":\(Int(iat.timeIntervalSince1970))"
         json += ",\"exp\":\(exp.map { String(Int($0.timeIntervalSince1970)) } ?? "null")"
         if let reason { json += ",\"reason\":\(q(reason))" }
+        if trial { json += ",\"trial\":true" }
         json += "}"
         let signingInput = "v1." + b64url(Data(json.utf8))
         // CryptoKit's Ed25519 signatures are randomised, so the same payload

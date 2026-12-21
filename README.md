@@ -55,13 +55,21 @@ client.deactivate()?;
 
 | Status | `unlocked()` | Meaning |
 |---|---|---|
-| `Valid { expires, offline }` | yes | A licence in force. `offline`: the server did not answer, the stored licence decided. |
-| `Grace { expires, offline }` | yes | Expired, inside the grace period. A good moment to ask the user to renew. |
+| `Valid { expires, offline, trial }` | yes | A licence in force. `offline`: the server did not answer, the stored licence decided. `trial`: a trial the customer started, a good place to offer the purchase. |
+| `Grace { expires, offline, trial }` | yes | Expired, inside the grace period. A good moment to ask the user to renew. |
 | `Inactive { reason }` | no | Not activated, or the stored licence is no longer usable (`expired`, `wrong_product`, …). |
 | `Revoked { reason }` | no | The server signed a revocation of this key. The stored licence is forgotten. |
 
 `check_offline()` judges the stored licence with no request, for an instant
 start-up screen before `check()` has answered.
+
+A "Start a free trial" button calls `start_trial(email, None)`: the server
+mails a trial key to the address (the first of `product_ids` is the product),
+and the user enters it like any key. One trial per address and product.
+`Ok(())` means the request was taken, the same answer for any address; an
+`Err` displays the server's message (no trial for this product, a bad
+address, too many requests). The product needs **Trial (days)** set on the
+server.
 
 ### Storage
 

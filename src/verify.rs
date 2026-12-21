@@ -44,6 +44,9 @@ pub struct Payload {
     /// Why it was revoked, on a revocation.
     #[serde(default)]
     pub reason: Option<String>,
+    /// A trial the customer started from the app (`POST /v1/trials`). Absent, and `false`, on any other licence.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub trial: bool,
 }
 
 /// A licence whose signature and fields check out.

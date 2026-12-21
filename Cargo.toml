@@ -1,6 +1,6 @@
 [package]
 name = "license-worker-client"
-version = "0.3.1"
+version = "0.4.0"
 edition = "2021"
 # Measured: the lowest the locked dependencies allow (icu_*, through url and ureq). CI builds on it.
 rust-version = "1.88"

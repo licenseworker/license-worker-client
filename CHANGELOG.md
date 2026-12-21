@@ -4,6 +4,25 @@ All notable changes to this crate are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the crate follows
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - unreleased
+
+### Added
+
+- **Trials the customer starts from the app**, in every client: Rust
+  `LicenseClient::start_trial(email, product_id)`, Swift
+  `LicenseController.startTrial(email:productID:)`, C `lw_start_trial`. The
+  server (License Worker 1.12.0 or later, with **Trial (days)** set on the
+  product) mails a trial key, which the user enters like any key.
+- **A trial licence says so**: Rust `Status::Valid`/`Grace` have `trial`,
+  Swift `LicenseController.isTrial`, C `LwStatus.trial`, and the signed
+  licence's `trial` field is read (`Payload.trial`, `LicenseTokenPayload.trial`).
+
+### Changed
+
+- Rust: `Status::Valid` and `Status::Grace` gained the `trial` field, so a
+  `match` that names every field needs `..` or `trial`.
+- C: `LwStatus` gained `trial` at its end. Rebuild against the new header.
+
 ## [0.3.1] - 2026-11-17
 
 ### Fixed

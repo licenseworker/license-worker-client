@@ -71,6 +71,8 @@ pub struct LwStatus {
     pub expires: i64,
     /// Why it is inactive or revoked, or NULL. Owned by the status.
     pub reason: *mut c_char,
+    /// `LW_STATE_VALID` or `LW_STATE_GRACE` from a trial the customer started: a good place to offer the purchase.
+    pub trial: bool,
 }
 
 /// How to create a client. Zero-initialise it (`LwConfig cfg = {0};`), then set what you need:
@@ -162,15 +164,15 @@ unsafe fn ids(p: *const i64, n: usize) -> Option<Vec<i64>> {
 }
 
 fn empty_status() -> LwStatus {
-    LwStatus { state: LwState::Inactive, unlocked: false, offline: false, has_expiry: false, expires: 0, reason: ptr::null_mut() }
+    LwStatus { state: LwState::Inactive, unlocked: false, offline: false, has_expiry: false, expires: 0, reason: ptr::null_mut(), trial: false }
 }
 
 fn to_status(s: &Status) -> LwStatus {
-    let (state, offline, expires, reason) = match s {
-        Status::Valid { expires, offline } => (LwState::Valid, *offline, *expires, None),
-        Status::Grace { expires, offline } => (LwState::Grace, *offline, *expires, None),
-        Status::Inactive { reason } => (LwState::Inactive, false, None, reason.as_deref()),
-        Status::Revoked { reason } => (LwState::Revoked, false, None, reason.as_deref()),
+    let (state, offline, expires, reason, trial) = match s {
+        Status::Valid { expires, offline, trial } => (LwState::Valid, *offline, *expires, None, *trial),
+        Status::Grace { expires, offline, trial } => (LwState::Grace, *offline, *expires, None, *trial),
+        Status::Inactive { reason } => (LwState::Inactive, false, None, reason.as_deref(), false),
+        Status::Revoked { reason } => (LwState::Revoked, false, None, reason.as_deref(), false),
     };
     LwStatus {
         state,
@@ -179,6 +181,7 @@ fn to_status(s: &Status) -> LwStatus {
         has_expiry: expires.is_some(),
         expires: expires.unwrap_or(0),
         reason: reason.map_or(ptr::null_mut(), to_c),
+        trial,
     }
 }
 
@@ -336,6 +339,29 @@ pub unsafe extern "C" fn lw_deactivate(client: *const LwClient, message: *mut *m
     guard(|| {
         let Some(c) = client.as_ref() else { return LwResult::InvalidArgument };
         match c.inner.deactivate() {
+            Ok(()) => LwResult::Ok,
+            Err(e) => {
+                set_out(message, &e.to_string());
+                error_result(&e)
+            }
+        }
+    })
+}
+
+/// "Start a free trial": asks the server to mail a trial key to `email`, which the user then
+/// enters like any key (`lw_activate`). One trial per address and product: asking again mails
+/// the same key. `product_id` 0 uses the first of the config's product ids. `LW_RESULT_OK` means
+/// the request was taken, the same answer for any address: tell the user to look for the mail.
+/// Otherwise `*message` (when not NULL) is a sentence to show the user. Nothing is stored.
+/// Blocks on the network: not on an audio or UI thread.
+#[no_mangle]
+pub unsafe extern "C" fn lw_start_trial(client: *const LwClient, email: *const c_char, product_id: i64, message: *mut *mut c_char) -> LwResult {
+    if !message.is_null() {
+        *message = ptr::null_mut();
+    }
+    guard(|| {
+        let (Some(c), Ok(Some(email))) = (client.as_ref(), opt_str(email)) else { return LwResult::InvalidArgument };
+        match c.inner.start_trial(email, (product_id != 0).then_some(product_id)) {
             Ok(()) => LwResult::Ok,
             Err(e) => {
                 set_out(message, &e.to_string());

@@ -57,6 +57,8 @@ pub enum Status {
         expires: Option<i64>,
         /// Judged from the stored licence: the server did not answer.
         offline: bool,
+        /// A trial: a good place to offer the purchase, with the days left until `expires`.
+        trial: bool,
     },
     /// Expired, inside the grace period: open, and a good moment to ask the user to renew.
     Grace {
@@ -64,6 +66,8 @@ pub enum Status {
         expires: Option<i64>,
         /// Judged from the stored licence: the server did not answer.
         offline: bool,
+        /// A trial that has ended.
+        trial: bool,
     },
     /// Not activated, or the stored licence is no longer usable.
     Inactive {
@@ -210,8 +214,8 @@ impl<S: Storage, T: Transport> LicenseClient<S, T> {
 
     fn status(r: Result<Verified, Failure>, offline: bool) -> Status {
         match r {
-            Ok(Verified::Valid(p)) => Status::Valid { expires: p.exp, offline },
-            Ok(Verified::Grace(p)) => Status::Grace { expires: p.exp, offline },
+            Ok(Verified::Valid(p)) => Status::Valid { expires: p.exp, offline, trial: p.trial },
+            Ok(Verified::Grace(p)) => Status::Grace { expires: p.exp, offline, trial: p.trial },
             Ok(Verified::Revoked(p)) => Status::Revoked { reason: p.reason },
             Err(f) => Status::Inactive { reason: Some(f.as_str().to_string()) },
         }
@@ -327,6 +331,31 @@ impl<S: Storage, T: Transport> LicenseClient<S, T> {
             return self.storage.save(None).map_err(Error::Storage);
         }
         Err(Error::Refused(d.error().unwrap_or("This computer could not be deactivated.").to_string()))
+    }
+
+    /// "Start a free trial": the server mails a trial key to `email`, which the user
+    /// then enters like any key ([`activate`](Self::activate)). One trial per address
+    /// and product: asking again mails the same key. `product_id` `None` uses the first
+    /// of [`Options::product_ids`].
+    ///
+    /// `Ok` means the request was taken: the answer is the same whether or not the address
+    /// can get a trial, so tell the user to look for the mail. Nothing is stored.
+    pub fn start_trial(&self, email: &str, product_id: Option<i64>) -> Result<(), Error> {
+        let Some(product) = product_id.or_else(|| self.o.product_ids.as_ref().and_then(|p| p.first().copied())) else {
+            return Err(Error::Refused("No product id to start a trial of.".into()));
+        };
+        let url = format!("{}/v1/trials", self.o.server_url.trim_end_matches('/'));
+        let resp = self.transport.post_form(&url, &[("email", email.trim()), ("product_id", &product.to_string())]).map_err(|_| Error::Unreachable)?;
+        let body: Option<serde_json::Value> = serde_json::from_str(&resp.body).ok();
+        if (200..300).contains(&resp.status) && body.as_ref().and_then(|b| b.get("ok")).and_then(|o| o.as_bool()) == Some(true) {
+            return Ok(());
+        }
+        // The server's own message (a bad address, no trial for this product, a rate limit); without one, a 5xx is no answer.
+        match body.as_ref().and_then(|b| b.get("error")).and_then(|e| e.as_str()) {
+            Some(m) => Err(Error::Refused(m.to_string())),
+            None if resp.status >= 500 => Err(Error::Unreachable),
+            None => Err(Error::Refused("The trial could not be started. Try again later.".into())),
+        }
     }
 
     /// The licence this app holds, if any.

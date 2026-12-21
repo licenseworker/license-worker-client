@@ -46,12 +46,20 @@ pub struct Licence<'a> {
 }
 
 pub fn sign(l: &Licence) -> String {
+    sign_with(l, json!({}))
+}
+
+/// With extra fields in the payload, e.g. `{"trial": true}`.
+pub fn sign_with(l: &Licence, extra: Value) -> String {
     let mut p = json!({
         "v": 1, "kid": l.key.kid, "typ": l.typ, "key_hash": key_hash(KEY), "store_id": 100200,
         "product_id": l.product_id, "variant_id": 5100105, "instance_id": l.instance_id, "iat": NOW - 60, "exp": l.exp,
     });
     if l.typ == "revoked" {
         p["reason"] = json!("disabled");
+    }
+    for (k, v) in extra.as_object().unwrap() {
+        p[k] = v.clone();
     }
     let body = URL_SAFE_NO_PAD.encode(serde_json::to_vec(&p).unwrap());
     let input = format!("v1.{body}");
@@ -61,6 +69,10 @@ pub fn sign(l: &Licence) -> String {
 
 pub fn licence(instance_id: &str) -> String {
     sign(&Licence { key: &K1, typ: "license", product_id: PRODUCT, instance_id: Some(instance_id), exp: None })
+}
+
+pub fn trial_licence(instance_id: &str, exp: i64) -> String {
+    sign_with(&Licence { key: &K1, typ: "license", product_id: PRODUCT, instance_id: Some(instance_id), exp: Some(exp) }, json!({"trial": true}))
 }
 
 pub fn revocation() -> String {
@@ -106,7 +118,7 @@ impl Scripted {
 impl Transport for Scripted {
     fn post_form(&self, url: &str, fields: &[(&str, &str)]) -> Result<HttpResponse, TransportError> {
         let action = url.rsplit('/').next().unwrap().to_string();
-        assert!(url.starts_with("https://license.test/v1/licenses/"), "unexpected url {url}");
+        assert!(url.starts_with("https://license.test/v1/licenses/") || url == "https://license.test/v1/trials", "unexpected url {url}");
         let f: HashMap<String, String> = fields.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
         self.calls.lock().unwrap().push((action.clone(), f.clone()));
         (self.handler.lock().unwrap())(&action, &f)

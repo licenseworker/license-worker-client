@@ -33,6 +33,8 @@ public struct LicenseTokenPayload: Equatable, Sendable {
     public let expiresAt: Int?
     /// `disabled`, `refunded` or `expired`; only on a revocation.
     public let reason: String?
+    /// A trial the customer started from the app (`POST /v1/trials`).
+    public internal(set) var trial: Bool = false
 }
 
 public enum TokenRejection: String, Equatable, Sendable {
@@ -184,7 +186,8 @@ public struct LicenseTokenVerifier: Sendable {
         return LicenseTokenPayload(
             version: version, kid: kid, kind: kind, keyHash: keyHash, storeID: storeID,
             productID: productID, variantID: variantID, instanceID: instanceID,
-            issuedAt: issuedAt, expiresAt: expiresAt, reason: p["reason"] as? String
+            issuedAt: issuedAt, expiresAt: expiresAt, reason: p["reason"] as? String,
+            trial: (p["trial"] as? Bool) == true
         )
     }
 

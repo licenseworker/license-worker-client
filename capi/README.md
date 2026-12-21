@@ -156,6 +156,7 @@ lw_client_free(client);
 | `lw_check(client, &status)` | Validates online, else judges by the stored licence. |
 | `lw_check_offline(client, &status)` | Judges by the stored licence, no request. |
 | `lw_deactivate(client, &message)` | Frees the seat, forgets once the server confirmed. |
+| `lw_start_trial(client, email, product_id, &message)` | Asks the server to mail a trial key (`product_id` 0: the first configured). `status.trial` is true on a trial licence. |
 | `lw_status_clear`, `lw_string_free`, `lw_client_free` | Free what the library gave you. |
 | `lw_default_instance_name`, `lw_version`, `lw_result_name` | Small helpers. |
 

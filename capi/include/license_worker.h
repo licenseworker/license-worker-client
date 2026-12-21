@@ -18,9 +18,9 @@
 #include <stdint.h>
 
 #define LW_VERSION_MAJOR 0
-#define LW_VERSION_MINOR 3
-#define LW_VERSION_PATCH 1
-#define LW_VERSION_STRING "0.3.1"
+#define LW_VERSION_MINOR 4
+#define LW_VERSION_PATCH 0
+#define LW_VERSION_STRING "0.4.0"
 
 // What a call came to.
 typedef enum LwResult {
@@ -105,6 +105,8 @@ typedef struct LwStatus {
   int64_t expires;
   // Why it is inactive or revoked, or NULL. Owned by the status.
   char *reason;
+  // `LW_STATE_VALID` or `LW_STATE_GRACE` from a trial the customer started: a good place to offer the purchase.
+  bool trial;
 } LwStatus;
 
 #ifdef __cplusplus
@@ -137,6 +139,17 @@ enum LwResult lw_check_offline(const struct LwClient *client, struct LwStatus *s
 // "Deactivate this computer": frees the seat, and forgets the licence once the server confirmed.
 // On failure `*message` (when not NULL) is a sentence to show the user.
 enum LwResult lw_deactivate(const struct LwClient *client, char **message);
+
+// "Start a free trial": asks the server to mail a trial key to `email`, which the user then
+// enters like any key (`lw_activate`). One trial per address and product: asking again mails
+// the same key. `product_id` 0 uses the first of the config's product ids. `LW_RESULT_OK` means
+// the request was taken, the same answer for any address: tell the user to look for the mail.
+// Otherwise `*message` (when not NULL) is a sentence to show the user. Nothing is stored.
+// Blocks on the network: not on an audio or UI thread.
+enum LwResult lw_start_trial(const struct LwClient *client,
+                             const char *email,
+                             int64_t product_id,
+                             char **message);
 
 // Frees the strings a status owns and resets it. Safe to call twice; NULL is ignored.
 void lw_status_clear(struct LwStatus *status);

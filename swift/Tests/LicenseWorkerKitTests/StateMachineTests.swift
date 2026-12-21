@@ -812,4 +812,41 @@ final class StateMachineTests: XCTestCase {
         XCTAssertEqual(outcomes, [.confirmed, .confirmed])
         XCTAssertEqual(rig.server.calls.count, 1)
     }
+
+    // MARK: Trials
+
+    func testATrialLicenceSaysSo() async throws {
+        let rig = Rig(nil)
+        let token = TestKeys.token(key: key, instanceID: instance, exp: rig.clock.now.addingTimeInterval(14 * day), trial: true)
+        rig.server.handler = { _ in .json(["activated": true, "error": nil, "instance": ["id": instance], "token": token]) }
+        try await rig.controller.activate(key: key)
+        XCTAssertEqual(rig.controller.status, .licensed(.signed))
+        XCTAssertTrue(rig.controller.isTrial)
+        XCTAssertFalse(Rig(Start.signed.stored).controller.isTrial)
+    }
+
+    func testStartTrialAsksTheServerToMailAKeyAndStoresNothing() async throws {
+        let rig = Rig(nil)
+        rig.server.handler = { _ in .json(["ok": true]) }
+        try await rig.controller.startTrial(email: "  luke@example.com ")
+        XCTAssertEqual(rig.server.actions, ["trials"])
+        XCTAssertEqual(rig.server.calls[0].form, ["email": "luke@example.com", "product_id": String(appProduct)])
+        XCTAssertNil(rig.saved)
+        XCTAssertEqual(rig.controller.status, .unlicensed)
+
+        rig.server.handler = { call in
+            XCTAssertEqual(call.form["product_id"], "77")
+            return .json(["ok": false, "error": "This product has no trial."], status: 404)
+        }
+        do { try await rig.controller.startTrial(email: "a@b.co", productID: 77); XCTFail("refused") }
+        catch { XCTAssertEqual(error as? LicenseError, .server("This product has no trial.")) }
+
+        rig.server.handler = { _ in .json(["ok": false, "error": "x"], status: 429) }
+        do { try await rig.controller.startTrial(email: "a@b.co"); XCTFail("limited") }
+        catch { XCTAssertEqual(error as? LicenseError, .server("Too many requests. Please try again later.")) }
+
+        rig.server.handler = { _ in .offline }
+        do { try await rig.controller.startTrial(email: "a@b.co"); XCTFail("offline") }
+        catch { XCTAssertEqual(error as? LicenseError, .serverUnavailable) }
+    }
 }

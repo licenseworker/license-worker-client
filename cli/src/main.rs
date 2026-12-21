@@ -12,8 +12,8 @@ use std::time::Duration;
 
 fn status_json(s: &Status) -> serde_json::Value {
     match s {
-        Status::Valid { offline, .. } => json!({"unlocked": true, "state": "valid", "offline": offline}),
-        Status::Grace { offline, .. } => json!({"unlocked": true, "state": "grace", "offline": offline}),
+        Status::Valid { offline, trial, .. } => json!({"unlocked": true, "state": "valid", "offline": offline, "trial": trial}),
+        Status::Grace { offline, trial, .. } => json!({"unlocked": true, "state": "grace", "offline": offline, "trial": trial}),
         Status::Inactive { reason } => json!({"unlocked": false, "state": "inactive", "reason": reason}),
         Status::Revoked { reason } => json!({"unlocked": false, "state": "revoked", "reason": reason}),
     }

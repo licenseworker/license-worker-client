@@ -62,6 +62,10 @@ do {
 
 // "Deactivate this computer":
 try await licence.deactivate()
+
+// "Start a free trial": the server mails a trial key, which the user enters like any key.
+try await licence.startTrial(email: email) // the first of productIDs; or productID:
+if licence.isTrial { showBuyButton() }
 ```
 
 `status` is published, so SwiftUI redraws when it changes:

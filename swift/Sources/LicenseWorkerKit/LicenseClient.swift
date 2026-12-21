@@ -7,6 +7,8 @@ public struct LicenseResponse: Equatable, Sendable {
     public var activated: Bool?
     public var valid: Bool?
     public var deactivated: Bool?
+    /// `POST /v1/trials`: true when the request was taken.
+    public var ok: Bool?
     public var error: String?
     public var licenseStatus: String?
     public var activationLimit: Int?
@@ -22,6 +24,7 @@ public struct LicenseResponse: Equatable, Sendable {
         activated = json["activated"] as? Bool
         valid = json["valid"] as? Bool
         deactivated = json["deactivated"] as? Bool
+        ok = json["ok"] as? Bool
         // Laravel's validation shape puts the text in `message`.
         error = (json["error"] as? String) ?? (json["message"] as? String)
         if let key = json["license_key"] as? [String: Any] {
@@ -106,8 +109,17 @@ public struct LicenseClient: Sendable {
         await post("deactivate", ["license_key": licenseKey, "instance_id": instanceID])
     }
 
+    /// "Start a free trial": asks the server to mail a trial key to `email`.
+    public func startTrial(email: String, productID: Int) async -> ServerAnswer {
+        await post(path: "v1/trials", ["email": email, "product_id": String(productID)])
+    }
+
     func post(_ action: String, _ form: [String: String]) async -> ServerAnswer {
-        var request = URLRequest(url: baseURL.appendingPathComponent("v1/licenses/\(action)"))
+        await post(path: "v1/licenses/\(action)", form)
+    }
+
+    func post(path: String, _ form: [String: String]) async -> ServerAnswer {
+        var request = URLRequest(url: baseURL.appendingPathComponent(path))
         request.httpMethod = "POST"
         request.timeoutInterval = timeout
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")

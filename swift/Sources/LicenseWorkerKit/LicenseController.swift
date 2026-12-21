@@ -153,6 +153,14 @@ public final class LicenseController: ObservableObject {
     public var instanceID: String? { stored?.instanceID }
     /// When the server last gave a signed answer about this licence.
     public var lastValidatedAt: Date? { stored?.lastValidatedAt }
+    /// True when the app runs on a trial the customer started: a good place to offer the purchase.
+    public var isTrial: Bool {
+        guard let license = stored, let verdict = verdict(of: license) else { return false }
+        switch verdict {
+        case .valid(let p), .grace(let p): return p.trial
+        default: return false
+        }
+    }
     /// True while the stored licence has never been confirmed by a signed token.
     public var isAwaitingFirstConfirmation: Bool { stored != nil && stored?.token == nil }
 
@@ -407,6 +415,27 @@ public final class LicenseController: ObservableObject {
                 _ = await client.deactivate(licenseKey: key, instanceID: instanceID)
             }
             throw reason == .wrongProduct ? LicenseError.wrongProduct : LicenseError.unverifiableAnswer
+        }
+    }
+
+    /// "Start a free trial": the server mails a trial key to `email`, which the user
+    /// then enters like any key (`activate(key:)`). One trial per address and product:
+    /// asking again mails the same key. `productID` nil uses the first of the
+    /// configuration's `productIDs`. Returning means the request was taken, the same
+    /// answer for any address: tell the user to look for the mail. Nothing is stored.
+    public func startTrial(email: String, productID: Int? = nil) async throws {
+        guard let product = productID ?? configuration.productIDs?.first else {
+            throw LicenseError.server("No product id to start a trial of.")
+        }
+        let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch await client.startTrial(email: address, productID: product) {
+        case .unavailable(.rateLimited):
+            throw LicenseError.server("Too many requests. Please try again later.")
+        case .unavailable:
+            throw LicenseError.serverUnavailable
+        case .answered(let response, let status):
+            if (200..<300).contains(status), response.ok == true { return }
+            throw LicenseError.server(response.error ?? "The trial could not be started. Try again later.")
         }
     }
 
