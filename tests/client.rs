@@ -122,6 +122,81 @@ fn a_licence_that_cannot_be_stored_gives_the_seat_back() {
     assert_eq!(server.actions(), ["activate", "deactivate"]);
 }
 
+fn held_with_key(key: &str, instance_id: &str) -> Arc<MemoryStorage> {
+    Arc::new(MemoryStorage::new(Some(StoredLicence { key: key.into(), instance_id: instance_id.into(), token: licence(instance_id), high_water: NOW - 100 })))
+}
+
+/// Activates KEY over a held licence; the server answers with instance `new_id`.
+fn reactivate(storage: &Arc<MemoryStorage>, new_id: &'static str) -> Arc<Scripted> {
+    let server = Arc::new(Scripted::new(move |action, _| match action {
+        "activate" => activated(new_id, licence(new_id)),
+        "deactivate" => reply(200, json!({"deactivated": true})),
+        _ => unreachable!(),
+    }));
+    assert!(client(&server, storage).activate(KEY).unwrap().unlocked());
+    server
+}
+
+fn deactivated(server: &Scripted) -> Vec<(String, String)> {
+    server.calls.lock().unwrap().iter().filter(|c| c.0 == "deactivate").map(|c| (c.1["license_key"].clone(), c.1["instance_id"].clone())).collect()
+}
+
+#[test]
+fn reactivating_the_same_key_gives_the_old_seat_back() {
+    let storage = held("i-old");
+    let server = reactivate(&storage, "i-new");
+    assert_eq!(server.actions(), ["activate", "deactivate"], "the new seat first, then the old one released");
+    assert_eq!(deactivated(&server), [(KEY.to_string(), "i-old".to_string())]);
+    assert_eq!(storage.load().unwrap().instance_id, "i-new");
+}
+
+#[test]
+fn activating_another_key_gives_the_old_keys_seat_back() {
+    let storage = held_with_key("old-key", "i-old");
+    let server = reactivate(&storage, "i-new");
+    assert_eq!(deactivated(&server), [("old-key".to_string(), "i-old".to_string())]);
+    let stored = storage.load().unwrap();
+    assert_eq!((stored.key.as_str(), stored.instance_id.as_str()), (KEY, "i-new"));
+}
+
+#[test]
+fn the_same_instance_returned_is_not_deactivated() {
+    let storage = held("i-1");
+    let server = reactivate(&storage, "i-1");
+    assert_eq!(server.actions(), ["activate"]);
+    assert_eq!(storage.load().unwrap().instance_id, "i-1");
+}
+
+#[test]
+fn a_failed_release_of_the_old_seat_does_not_fail_the_activation() {
+    let storage = held("i-old");
+    let server = Arc::new(Scripted::new(|action, _| match action {
+        "activate" => activated("i-new", licence("i-new")),
+        _ => offline(),
+    }));
+    assert!(client(&server, &storage).activate(KEY).unwrap().unlocked());
+    assert_eq!(server.actions(), ["activate", "deactivate"]);
+    assert_eq!(storage.load().unwrap().instance_id, "i-new");
+}
+
+#[test]
+fn a_refused_reactivation_keeps_the_old_licence_and_its_seat() {
+    let storage = held("i-old");
+    let before = storage.load().unwrap();
+    let server = Arc::new(Scripted::new(|_, _| reply(400, json!({"activated": false, "error": "This license key has reached its activation limit."}))));
+    assert!(matches!(client(&server, &storage).activate(KEY), Err(Error::Refused(_))));
+    assert_eq!(server.actions(), ["activate"]);
+    assert_eq!(storage.load().unwrap(), before);
+    // A new seat this app cannot use is given back; the old one is not touched.
+    let server = Arc::new(Scripted::new(|action, _| match action {
+        "activate" => activated("i-new", sign(&Licence { key: &K9, typ: "license", product_id: PRODUCT, instance_id: Some("i-new"), exp: None })),
+        _ => reply(200, json!({"deactivated": true})),
+    }));
+    assert!(client(&server, &storage).activate(KEY).is_err());
+    assert_eq!(deactivated(&server), [(KEY.to_string(), "i-new".to_string())]);
+    assert_eq!(storage.load().unwrap(), before);
+}
+
 #[test]
 fn not_activated() {
     let server = Arc::new(Scripted::new(|_, _| unreachable!("no request without a stored licence")));

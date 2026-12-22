@@ -222,6 +222,10 @@ impl<S: Storage, T: Transport> LicenseClient<S, T> {
     }
 
     /// From the licence window. On failure nothing stored changes; show the error's `Display` to the user.
+    ///
+    /// A licence already held on this computer (the same key or another) is replaced:
+    /// once the new one is verified and saved, the old activation is given back to the
+    /// server, best-effort, so re-activating does not take a second seat.
     pub fn activate(&self, raw_key: &str) -> Result<Status, Error> {
         let key = raw_key.trim();
         let a = self.call("activate", &[("license_key", key), ("instance_name", &self.o.instance_name)]).ok_or(Error::Unreachable)?;
@@ -231,11 +235,18 @@ impl<S: Storage, T: Transport> LicenseClient<S, T> {
             return Err(refused());
         }
         let now = (self.clock)();
-        let high_water = self.storage.load().map_or(now, |old| old.high_water.max(now));
+        let old = self.storage.load();
+        let high_water = old.as_ref().map_or(now, |old| old.high_water.max(now));
         let stored = StoredLicence { key: key.to_string(), instance_id, token, high_water };
         let failure = match self.check_token(&stored.token, &stored) {
             r @ Ok(Verified::Valid(_)) | r @ Ok(Verified::Grace(_)) => match self.storage.save(Some(&stored)) {
-                Ok(()) => return Ok(Self::status(r, false)),
+                Ok(()) => {
+                    // The new seat is held: give the old one back. Its answer changes nothing.
+                    if let Some(old) = old.filter(|o| !o.instance_id.is_empty() && o.instance_id != stored.instance_id) {
+                        let _ = self.call("deactivate", &[("license_key", &old.key), ("instance_id", &old.instance_id)]);
+                    }
+                    return Ok(Self::status(r, false));
+                }
                 Err(e) => Error::Storage(e),
             },
             Ok(Verified::Revoked(p)) => Error::Refused(p.reason.unwrap_or_else(|| "This key has been revoked.".into())),

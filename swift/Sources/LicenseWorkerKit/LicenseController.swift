@@ -348,6 +348,7 @@ public final class LicenseController: ObservableObject {
     // MARK: - What the user does
 
     /// Activates a key the user typed. On any failure the previous state is untouched.
+    /// A licence already held is replaced, and its activation given back once the new one is saved.
     public func activate(key input: String) async throws {
         let key = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { throw LicenseError.emptyKey }
@@ -397,8 +398,14 @@ public final class LicenseController: ObservableObject {
                 _ = await client.deactivate(licenseKey: key, instanceID: instanceID)
                 throw LicenseError.storageFailed
             }
+            let previous = stored
             stored = license
             status = evaluate()
+            // The new seat is held: give back the one this Mac held before (same key or another),
+            // so re-activating does not take a second seat. Its answer changes nothing.
+            if let previous, let oldID = previous.instanceID, !oldID.isEmpty, oldID != instanceID {
+                _ = await client.deactivate(licenseKey: previous.licenseKey, instanceID: oldID)
+            }
         case .revoked(let payload):
             // A signed revocation of the key the app is running on locks it too.
             if let current = stored, LicenseKeyHash.hash(current.licenseKey) == payload.keyHash {

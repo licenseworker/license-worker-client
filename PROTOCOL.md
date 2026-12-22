@@ -137,6 +137,12 @@ paying customers, or lets a forged answer through.
 6. **Give the seat back when the app refuses a licence** the server just
    granted (another product, a key the app does not embed, or one it cannot
    store): deactivate it before reporting the error.
+7. **Give the old seat back when a new activation replaces a held licence**
+   (the same key again, or another key): only after the new licence has
+   verified and been stored, deactivate the old instance with the old key,
+   unless the server returned that same instance. Ignore the answer: a failed
+   release never fails the activation, and a refused activation leaves the
+   held licence and its seat as they were.
 
 ## 4. Test vectors
 

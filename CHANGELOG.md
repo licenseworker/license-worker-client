@@ -4,6 +4,21 @@ All notable changes to this crate are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the crate follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **Activating over a held licence no longer takes a second seat.** Rust
+  `LicenseClient::activate` and Swift `LicenseController.activate(key:)` (and
+  so C `lw_activate`) gave the server no word about the instance this device
+  already held, so re-activating the same key (after a revocation and
+  re-enable, say) or entering another key left the old activation counting
+  against its key's seats. Now, once the new licence is verified and saved,
+  the old instance is deactivated with its own key, best-effort: a failed
+  release does not fail the activation, a refused activation leaves the old
+  licence and its seat alone, and nothing is released when the server returns
+  the same instance.
+
 ## [0.4.0] - 2026-12-21
 
 ### Added

@@ -624,6 +624,7 @@ final class StateMachineTests: XCTestCase {
                 }
                 XCTAssertEqual(rig.controller.status, start.status, name)
                 XCTAssertEqual(rig.saved, start.stored, name)
+                XCTAssertFalse(rig.server.calls.contains { $0.form["instance_id"] == instance }, "\(name): the old seat is kept")
             }
         }
         let rig = Rig(nil)
@@ -641,6 +642,47 @@ final class StateMachineTests: XCTestCase {
         rig.server.handler = { _ in .json(activatedBody(token: token)) }
         try await rig.controller.activate(key: otherKey)
         XCTAssertEqual(rig.saved?.highWaterMark, later, "a clock set back before the activation stays set back")
+    }
+
+    /// Re-activating over a held licence takes one seat, not two: the old one is given back after the new one is saved.
+    func testANewActivationGivesTheOldSeatBack() async throws {
+        let rows: [(String, String, [String: String]?)] = [
+            ("same key", key, ["license_key": key, "instance_id": instance]),
+            ("another key", otherKey, ["license_key": key, "instance_id": instance]),
+        ]
+        for (name, newKey, released) in rows {
+            let rig = Rig(Start.signed.stored)
+            let token = TestKeys.token(key: newKey, instanceID: newInstance)
+            rig.server.handler = { call in
+                call.action == "activate"
+                    ? .json(activatedBody(token: token))
+                    : .json(["deactivated": true, "error": nil, "token": nil])
+            }
+            try await rig.controller.activate(key: newKey)
+            XCTAssertEqual(rig.controller.status, .licensed(.signed), name)
+            XCTAssertEqual(rig.saved?.instanceID, newInstance, name)
+            XCTAssertEqual(rig.server.actions, ["activate", "deactivate"], name)
+            XCTAssertEqual(rig.server.calls.last?.form, released, name)
+        }
+    }
+
+    func testANewActivationOfTheSameInstanceReleasesNothing() async throws {
+        let rig = Rig(Start.signed.stored)
+        let token = TestKeys.token(key: key, instanceID: instance)
+        rig.server.handler = { _ in .json(activatedBody(token: token, instanceID: instance)) }
+        try await rig.controller.activate(key: key)
+        XCTAssertEqual(rig.server.actions, ["activate"])
+        XCTAssertEqual(rig.saved?.instanceID, instance)
+    }
+
+    func testAFailedReleaseOfTheOldSeatStillActivates() async throws {
+        let rig = Rig(Start.signed.stored)
+        let token = TestKeys.token(key: key, instanceID: newInstance)
+        rig.server.handler = { call in call.action == "activate" ? .json(activatedBody(token: token)) : .offline }
+        try await rig.controller.activate(key: key)
+        XCTAssertEqual(rig.controller.status, .licensed(.signed))
+        XCTAssertEqual(rig.saved?.instanceID, newInstance)
+        XCTAssertEqual(rig.server.actions, ["activate", "deactivate"])
     }
 
     func testAnActivationIsJudgedAgainstTheLatestTimeSeen() async {
