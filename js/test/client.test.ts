@@ -141,3 +141,56 @@ test("a trial: the signed licence says so, and startTrial asks the server to mai
   server.online = false;
   assert.equal((await client().startTrial("ann@example.com")).ok, false);
 });
+
+// A new activation replaces the licence this device holds: the old seat is given back, after the new one is kept.
+const deactivations = () => server.requests.filter((r) => r.action === "deactivate").map((r) => [r.fields.license_key, r.fields.instance_id]);
+
+test("re-activating the same key gives the old seat back", async () => {
+  await client().activate(KEY);
+  server.requests = [];
+  assert.equal((await client().activate(KEY)).ok, true);
+  assert.deepEqual(server.requests.map((r) => r.action), ["activate", "deactivate"]);
+  assert.deepEqual(deactivations(), [[KEY, "inst-1"]]);
+  assert.equal(storage.value?.instanceId, "inst-2");
+  assert.deepEqual([...server.instances.keys()], ["inst-2"]);
+});
+
+test("activating another key gives the old key's seat back", async () => {
+  const OTHER = "11111111-2222-4333-8444-555555555555";
+  server.licences.set(OTHER, { product: 7, status: "active", exp: null });
+  await client().activate(OTHER);
+  server.requests = [];
+  assert.equal((await client().activate(KEY)).ok, true);
+  assert.deepEqual(deactivations(), [[OTHER, "inst-1"]]);
+  assert.equal(storage.value?.key, KEY);
+  assert.deepEqual([...server.instances.keys()], ["inst-2"]);
+});
+
+test("the same instance returned is not deactivated", async () => {
+  await client().activate(KEY);
+  server.reuseInstance = "inst-1";
+  server.requests = [];
+  assert.equal((await client().activate(KEY)).ok, true);
+  assert.deepEqual(server.requests.map((r) => r.action), ["activate"]);
+  assert.equal(storage.value?.instanceId, "inst-1");
+});
+
+test("a failed release of the old seat does not fail the activation", async () => {
+  await client().activate(KEY);
+  server.failDeactivate = true;
+  server.requests = [];
+  assert.equal((await client().activate(KEY)).ok, true);
+  assert.deepEqual(server.requests.map((r) => r.action), ["activate", "deactivate"]);
+  assert.equal(storage.value?.instanceId, "inst-2");
+});
+
+test("a refused re-activation keeps the old licence and its seat", async () => {
+  await client().activate(KEY);
+  const before = structuredClone(storage.value);
+  server.licences.get(KEY)!.status = "disabled";
+  server.requests = [];
+  assert.equal((await client().activate(KEY)).ok, false);
+  assert.deepEqual(server.requests.map((r) => r.action), ["activate"]);
+  assert.deepEqual(storage.value, before);
+  assert.ok(server.instances.has("inst-1"));
+});

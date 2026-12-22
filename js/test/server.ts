@@ -27,6 +27,12 @@ export class FakeServer {
   /** Answer activate without a licence (as an old or broken server might). */
   activateWithoutToken = false;
   calls: string[] = [];
+  /** Every request with its form fields. */
+  requests: { action: string; fields: Record<string, string> }[] = [];
+  /** Answer activate with this instance id instead of a new one. */
+  reuseInstance: string | null = null;
+  /** Fail every deactivate as if the network dropped. */
+  failDeactivate = false;
   private n = 0;
   now = () => Math.floor(Date.now() / 1000);
 
@@ -42,6 +48,8 @@ export class FakeServer {
     this.calls.push(action);
     if (!this.online) throw new TypeError("fetch failed");
     const f = Object.fromEntries(new URLSearchParams(String(init?.body)));
+    this.requests.push({ action, fields: f });
+    if (action === "deactivate" && this.failDeactivate) throw new TypeError("fetch failed");
     const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
     if (action === "trials") {
       if (f.product_id !== "7") return json(404, { ok: false, error: "This product has no trial." });
@@ -52,7 +60,7 @@ export class FakeServer {
     if (!l) return json(404, { error: "license_key not found." });
     if (action === "activate") {
       if (l.status !== "active") return json(400, { activated: false, error: "This license key is disabled.", token: this.licence(f.license_key!, null) });
-      const id = `inst-${++this.n}`;
+      const id = this.reuseInstance ?? `inst-${++this.n}`;
       this.instances.set(id, f.license_key!);
       return json(200, { activated: true, error: null, instance: { id }, token: this.activateWithoutToken ? null : this.licence(f.license_key!, id) });
     }

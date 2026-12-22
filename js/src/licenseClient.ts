@@ -107,7 +107,9 @@ export class LicenseClient {
     if (!a) return { ok: false, error: "The licence server could not be reached. Check the connection and try again." };
     const instanceId = a.body?.instance?.id;
     if (a.body?.activated !== true || !instanceId || !a.body.token) return { ok: false, error: a.body?.error ?? "This key could not be activated." };
-    const stored: StoredLicence = { key, instanceId, token: a.body.token, highWater: this.now().getTime() };
+    // The licence held now, if any: its seat is given back once the new one is kept.
+    const old = await this.o.storage.load();
+    const stored: StoredLicence = { key, instanceId, token: a.body.token, highWater: Math.max(old?.highWater ?? 0, this.now().getTime()) };
     const r = await this.verify(stored.token, stored);
     // A licence this app cannot use (another product, a key it does not embed): give the seat back and refuse.
     if (!r.ok || r.state === "revoked") {
@@ -115,6 +117,11 @@ export class LicenseClient {
       return { ok: false, error: "This key is not for this app." };
     }
     await this.o.storage.save(stored);
+    // The new licence replaced one this device held: give that seat back, or each re-activation would take
+    // one more. Only after the new one is saved, and a failure here does not undo the activation.
+    if (old && old.instanceId !== instanceId) {
+      await this.call("deactivate", { license_key: old.key, instance_id: old.instanceId }); // call() never throws: a failure is null
+    }
     return { ok: true, status: this.status(r, false) };
   }
 

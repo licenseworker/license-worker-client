@@ -4,6 +4,20 @@ Changes to the npm package `license-worker-client` (this folder). The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 package follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **Activating over a held licence no longer takes a second seat.**
+  `activate()` stored the new licence but never released the instance this
+  device already held, so re-activating the same key, or entering another one,
+  left the old activation counting against its key's seats. Now, once the new
+  licence is verified and saved, the old instance is deactivated with its own
+  key, best-effort: a failed release does not fail the activation, a refused
+  activation leaves the old licence alone, and nothing is released when the
+  server returns the same instance. The latest time the device has seen also
+  survives a new activation. Copied from License Worker's client.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added
