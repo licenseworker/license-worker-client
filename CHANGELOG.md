@@ -4,7 +4,7 @@ All notable changes to this crate are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the crate follows
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.4.1] - 2026-12-22
 
 ### Fixed
 
@@ -158,6 +158,8 @@ docs, packaged as one crate.
 - The `license-worker-client` command, in the contract License Worker's
   `npm run check:clients` drives.
 
+[0.4.1]: https://github.com/licenseworker/license-worker-client/releases/tag/v0.4.1
+[0.4.0]: https://github.com/licenseworker/license-worker-client/releases/tag/v0.4.0
 [0.3.1]: https://github.com/licenseworker/license-worker-client/releases/tag/v0.3.1
 [0.3.0]: https://github.com/licenseworker/license-worker-client/releases/tag/v0.3.0
 [0.2.1]: https://github.com/licenseworker/license-worker-client/releases/tag/v0.2.1
